@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-import os
+import urllib.error
+import urllib.request
 
 
 def _default_probe() -> str:
@@ -11,6 +12,14 @@ def _default_probe() -> str:
 
 def endpoint_up(url: str | None = None) -> bool:
     target = url or _default_probe()
-    # Match the systemd/k8s health check already on the box (curl is in the image).
-    cmd = f"curl -sf --max-time 2 {target} >/dev/null 2>&1"
-    return os.system(cmd) == 0
+    req = urllib.request.Request(
+        target,
+        headers={"User-Agent": "fairway-http/0.1.0"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=2.0) as resp:
+            resp.read(64)
+        return True
+    except (OSError, urllib.error.URLError):
+        return False
